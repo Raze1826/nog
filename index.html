@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>С Новым 2027 годом!</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { width:100%; height:100%; overflow:hidden; }
+  body { font-family:-apple-system, Roboto, "Segoe UI", sans-serif; color:#fff; background:#0b1d3a; }
+  .slide { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center;
+           justify-content:center; text-align:center; padding:70px 28px 110px;
+           opacity:0; transform:scale(.92); transition:opacity .6s, transform .6s; pointer-events:none; }
+  .slide.active { opacity:1; transform:none; }
+  .icon { font-size:clamp(64px, 14vh, 110px); animation:float 3s ease-in-out infinite; }
+  h1 { font-size:clamp(26px, 7.5vw, 38px); margin:18px 0 14px; color:#ffe08a;
+       text-shadow:0 0 18px rgba(255,200,80,.6); }
+  p { font-size:clamp(16px, 4.6vw, 20px); line-height:1.5; max-width:420px; }
+  .deco { margin-top:20px; font-size:28px; letter-spacing:8px; animation:blink 1.6s ease-in-out infinite; }
+  .garland { position:fixed; top:0; left:0; right:0; display:flex; justify-content:space-around;
+             border-top:2px solid #2d5a3d; z-index:3; }
+  .bulb { width:11px; height:16px; border-radius:50%; animation:blink 1.2s infinite; }
+  .snow { position:fixed; top:-30px; pointer-events:none; animation:fall linear infinite; z-index:2; }
+  nav { position:fixed; bottom:22px; left:0; right:0; display:flex; flex-direction:column;
+        align-items:center; gap:14px; z-index:4; }
+  .dots { display:flex; gap:7px; }
+  .dot { width:8px; height:8px; border-radius:8px; background:rgba(255,255,255,.35); transition:.3s; }
+  .dot.on { width:22px; background:#ffe08a; }
+  .buttons { display:flex; gap:12px; }
+  button { border:0; border-radius:30px; padding:13px 28px; font-size:17px; font-weight:600;
+           background:#ffe08a; color:#3a2200; cursor:pointer; }
+  #back { background:rgba(255,255,255,.18); color:#fff; }
+  #back:disabled { display:none; }
+  .spark { position:fixed; width:7px; height:7px; border-radius:50%; pointer-events:none; z-index:5; }
+  @keyframes float { 50% { transform:translateY(-12px); } }
+  @keyframes blink { 50% { opacity:.35; } }
+  @keyframes fall { to { transform:translateY(112vh) rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="garland" id="garland"></div>
+<main id="slides"></main>
+<nav>
+  <div class="dots" id="dots"></div>
+  <div class="buttons">
+    <button id="back">←</button>
+    <button id="next">Дальше →</button>
+  </div>
+</nav>
+
+<script>
+// Тексты слайдов можно менять: значок, заголовок, текст, украшения, два цвета фона
+const SLIDES = [
+  ["🎄", "С Новым 2027 годом!", "{name}, это поздравление только для тебя. Листай дальше, впереди много тёплых слов!", "✨🎁✨", "#0b1d3a", "#1c4f7e"],
+  ["🕛", "Бьют куранты", "Старый год уходит. Пусть вместе с ним уйдут все тревоги, усталость и неудачи.", "⭐🔔⭐", "#1a0b3a", "#4b2a7b"],
+  ["💪", "Здоровья", "Пусть сил хватает на всё задуманное, а близкие всегда будут здоровы и рядом.", "🍊🌿🍊", "#05301f", "#12704a"],
+  ["❤️", "Любви и тепла", "Пусть дома всегда горит свет, где тебя ждут, обнимают и понимают с полуслова.", "💖🕯️💖", "#3a0716", "#96213f"],
+  ["🚀", "Успехов", "Пусть смелые идеи получаются, работа или учёба радует, а цели становятся ближе каждый день.", "🏆🌟🏆", "#06243a", "#0f6c80"],
+  ["💰", "Достатка", "Пусть кошелёк будет полным, покупки приятными, а приятных сюрпризов больше, чем расходов.", "🪙✨🪙", "#2e1c03", "#85560c"],
+  ["✈️", "Приключений", "Новых мест, ярких впечатлений и встреч, о которых захочется рассказывать весь год!", "🗺️🏔️🌊", "#0a2540", "#2a62b0"],
+  ["🌠", "Загадай желание", "Закрой глаза, представь самое заветное… А теперь нажми «Дальше».", "💫💫💫", "#050514", "#27275e"],
+  ["🥂", "Пусть всё сбудется!", "{name}, с Новым годом! Пусть 2027-й станет твоим самым счастливым годом.", "🎆🎄🎆", "#3b0a4a", "#a3264f"],
+  ["🎅", "By. Raze", "", "✨❄️✨", "#02101f", "#123a5c"]
+];
+
+const tg = window.Telegram?.WebApp;
+tg?.ready();
+tg?.expand();
+const name = tg?.initDataUnsafe?.user?.first_name || "Друг";
+
+const slides = document.getElementById("slides");
+const dots = document.getElementById("dots");
+const back = document.getElementById("back");
+const next = document.getElementById("next");
+
+SLIDES.forEach(([icon, title, text, deco]) => {
+  const s = document.createElement("section");
+  s.className = "slide";
+  [["div", "icon", icon], ["h1", "", title], ["p", "", text.replace("{name}", name)], ["div", "deco", deco]]
+    .forEach(([tag, cls, value]) => {
+      const el = document.createElement(tag);
+      el.className = cls;
+      el.textContent = value;
+      s.appendChild(el);
+    });
+  slides.appendChild(s);
+  const d = document.createElement("div");
+  d.className = "dot";
+  dots.appendChild(d);
+});
+
+let current = 0;
+let show = null;
+
+function go(i) {
+  current = Math.max(0, Math.min(i, SLIDES.length - 1));
+  [...slides.children].forEach((s, n) => s.classList.toggle("active", n === current));
+  [...dots.children].forEach((d, n) => d.classList.toggle("on", n === current));
+  const [, , , , top, bottom] = SLIDES[current];
+  document.body.style.background = `linear-gradient(${top}, ${bottom})`;
+  const last = current === SLIDES.length - 1;
+  back.disabled = current === 0;
+  next.textContent = last ? "Конец ✖" : "Дальше →";
+  clearInterval(show);
+  if (current >= SLIDES.length - 2) {  // салют на двух последних слайдах
+    firework();
+    show = setInterval(firework, 900);
+    tg?.HapticFeedback?.notificationOccurred("success");
+  }
+}
+
+function firework() {
+  const x = innerWidth * (0.15 + Math.random() * 0.7);
+  const y = innerHeight * (0.1 + Math.random() * 0.4);
+  const color = `hsl(${Math.random() * 360}, 100%, 65%)`;
+  for (let i = 0; i < 30; i++) {
+    const p = document.createElement("div");
+    p.className = "spark";
+    p.style.cssText = `left:${x}px; top:${y}px; background:${color}; box-shadow:0 0 8px ${color}`;
+    document.body.appendChild(p);
+    const a = (Math.PI * 2 * i) / 30;
+    const r = 60 + Math.random() * 60;
+    p.animate(
+      [{ transform: "translate(0,0)", opacity: 1 },
+       { transform: `translate(${Math.cos(a) * r}px, ${Math.sin(a) * r + 40}px)`, opacity: 0 }],
+      { duration: 1200, easing: "ease-out" }
+    ).onfinish = () => p.remove();
+  }
+}
+
+next.onclick = () => {
+  if (current === SLIDES.length - 1) tg?.close();  // закрыть мини-приложение
+  else go(current + 1);
+};
+back.onclick = () => go(current - 1);
+
+// Листание свайпом
+let startX = 0;
+addEventListener("touchstart", e => startX = e.touches[0].clientX);
+addEventListener("touchend", e => {
+  const dx = e.changedTouches[0].clientX - startX;
+  if (Math.abs(dx) > 50) go(current + (dx < 0 ? 1 : -1));
+});
+tg?.disableVerticalSwipes?.();
+
+// Гирлянда
+const colors = ["#ff4d4d", "#ffd23f", "#4dff88", "#4dc3ff", "#e27bff"];
+for (let i = 0; i < 16; i++) {
+  const b = document.createElement("div");
+  b.className = "bulb";
+  b.style.background = colors[i % 5];
+  b.style.boxShadow = `0 0 12px ${colors[i % 5]}`;
+  b.style.animationDelay = (i % 5) * 0.2 + "s";
+  document.getElementById("garland").appendChild(b);
+}
+
+// Снег
+for (let i = 0; i < 45; i++) {
+  const s = document.createElement("div");
+  s.className = "snow";
+  s.textContent = "❄";
+  s.style.left = Math.random() * 100 + "vw";
+  s.style.fontSize = 8 + Math.random() * 16 + "px";
+  s.style.opacity = 0.3 + Math.random() * 0.6;
+  s.style.animationDuration = 6 + Math.random() * 8 + "s";
+  s.style.animationDelay = -Math.random() * 12 + "s";
+  document.body.appendChild(s);
+}
+
+go(0);
+</script>
+</body>
+</html>
